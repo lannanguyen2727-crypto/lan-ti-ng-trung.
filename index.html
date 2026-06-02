@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chinese Pronunciation Checker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pinyin-pro/3.18.3/index.js"></script>
+    <style>
+        :root {
+            --primary: #de2910; /* Màu đỏ chủ đạo */
+            --success: #2ec4b6;
+            --danger: #e71d36;
+            --warning: #ff9f1c;
+            --dark: #1a1a1a;
+            --light: #f9f9f9;
+            --border: #e1e4e8;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .app-card {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            max-width: 650px;
+            width: 100%;
+        }
+
+        h2 { 
+            text-align: center; 
+            color: var(--primary); 
+            margin-top: 0;
+            font-size: 24px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .input-group { margin-bottom: 20px; }
+        label { font-weight: 600; display: block; margin-bottom: 8px; color: #555; font-size: 14px; }
+        
+        textarea {
+            width: 100%;
+            height: 70px;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 18px;
+            box-sizing: border-box;
+            resize: none;
+            font-family: inherit;
+        }
+        textarea:focus { border-color: var(--primary); outline: none; }
+
+        /* Khu vực hiện câu mẫu kèm Pinyin tự động */
+        .preview-box {
+            background: #fff8f8;
+            border: 1px dashed var(--primary);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .controls { text-align: center; margin-bottom: 25px; }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 10px rgba(222, 41, 16, 0.3);
+        }
+        button:hover { background-color: #b8210c; }
+        button:disabled { background-color: #bbb; cursor: not-allowed; box-shadow: none; }
+        button.recording { background-color: #333; animation: pulse 1.5s infinite; }
+
+        .result-box {
+            background: var(--light);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .score-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .score-display { font-size: 42px; font-weight: 800; color: #444; }
+
+        .analysis-title { font-weight: 600; margin-bottom: 8px; color: #666; font-size: 14px; }
+        
+        /* Hiển thị sửa lỗi cụ thể từng từ và Pinyin */
+        .word-analysis {
+            font-size: 28px;
+            line-height: 2.2;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .char-block { display: inline-block; margin: 0 8px; text-align: center; }
+        .char-block .pinyin-display { font-size: 15px; color: #666; display: block; line-height: 1.2; font-weight: normal; }
+        
+        .char-block.correct { color: var(--success); font-weight: bold; }
+        .char-block.incorrect { color: var(--danger); text-decoration: line-through; font-weight: bold; }
+
+        .feedback-text {
+            font-style: italic;
+            color: #444;
+            background: #fff;
+            padding: 12px 15px;
+            border-left: 4px solid var(--primary);
+            border-radius: 0 8px 8px 0;
+            line-height: 1.5;
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--primary);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <h2>Chấm Điểm Phát Âm Tiếng Trung (zh-CN)</h2>
+    
+    <div class="input-group">
+        <label for="hanziInput">Nhập câu Chữ Hán bạn muốn luyện tập:</label>
+        <textarea id="hanziInput">Tìm hiểu và sửa đổi câu này: 我喜欢学习汉语。</textarea>
+    </div>
+
+    <div class="analysis-title">Câu mục tiêu kèm Pinyin tự động:</div>
+    <div class="preview-box" id="targetPreview"></div>
+
+    <div class="controls">
+        <button id="btnAction">🎙️ Bấm để nói</button>
+    </div>
+
+    <div class="result-box">
+        <div class="score-container">
+            <span class="analysis-title" style="margin: 0;">Điểm số:</span>
+            <div class="score-display" id="finalScore">--%</div>
+        </div>
+        
+        <div class="analysis-title">Chi tiết sửa lỗi (Xanh: Đúng / Đỏ gạch ngang: Sai hoặc Thiếu):</div>
+        <div class="word-analysis" id="wordCorrection">Hãy nhập câu, bấm nút và nói để hệ thống phân tích...</div>
+        
+        <div class="analysis-title">Nhận xét & Đánh giá cụ thể:</div>
+        <div class="feedback-text" id="aiFeedback">Chưa có đánh giá.</div>
+    </div>
+</div>
+
+<script>
+    const { pinyin } = pinyinPro; // Khai báo thư viện pinyin-pro từ CDN
+    
+    const hanziInput = document.getElementById('hanziInput');
+    const targetPreview = document.getElementById('targetPreview');
+    const btnAction = document.getElementById('btnAction');
+    const finalScore = document.getElementById('finalScore');
+    const wordCorrection = document.getElementById('wordCorrection');
+    const aiFeedback = document.getElementById('aiFeedback');
+
+    // Hàm cập nhật giao diện xem trước kèm Pinyin khi người dùng thay đổi văn bản nhập vào
+    function updateTargetPreview() {
+        const text = hanziInput.value.trim();
+        if (!text) {
+            targetPreview.innerHTML = "Chưa có nội dung.";
+            return;
+        }
+        
+        let html = "";
+        const chars = Array.from(text);
+        
+        chars.forEach(char => {
+            // Loại bỏ dấu câu khi tạo Pinyin hiển thị
+            if(/[.,\/#!$%\^&\*;:{}=\-_`~()?，。！？、；：“”\s]/.test(char)) {
+                html += `<span class="char-block" style="font-size:20px; vertical-align:bottom; margin:0 2px;">${char}</span>`;
+            } else {
+                const py = pinyin(char, { toneType: 'symbol' }); // Lấy pinyin có dấu chuẩn
+                html += `<div class="char-block">
+                            <span class="pinyin-display">${py}</span>
+                            <strong>${char}</strong>
+                         </div>`;
+            }
+        });
+        targetPreview.innerHTML = html;
+    }
+
+    // Lắng nghe sự kiện người dùng gõ/thay đổi văn bản câu mục tiêu
+    hanziInput.addEventListener('input', updateTargetPreview);
+    // Chạy mặc định lần đầu tiên
+    updateTargetPreview();
+
+
+    // KHỞI TẠO BỘ NHẬN DIỆN GIỌNG NÓI GOOGLE (WEB SPEECH API)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        alert("Trình duyệt của bạn không hỗ trợ nhận diện giọng nói. Vui lòng mở bằng Google Chrome bản mới nhất!");
+    } else {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'zh-CN'; // Thiết lập ngôn ngữ: Tiếng Trung Phổ Thông (Mandarin)
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        // Xử lý sự kiện bấm nút ghi âm
+        btnAction.addEventListener('click', () => {
+            if (hanziInput.value.trim() === "") {
+                alert("Vui lòng nhập câu chữ Hán mục tiêu trước khi nói!");
+                return;
+            }
+            recognition.start();
+            btnAction.innerText = "Hệ thống đang nghe... Hãy nói!";
+            btnAction.classList.add('recording');
+            btnAction.disabled = true;
+        });
+
+        // Nhận kết quả trả về từ Google API sau khi nói xong
+        recognition.onresult = (event) => {
+            const spokenText = event.results[0][0].transcript;
+            processChinesePronunciation(hanziInput.value, spokenText);
+        };
+
+        recognition.onspeechend = () => {
+            resetButtonState();
+            recognition.stop();
+        };
+
+        recognition.onerror = (event) => {
+            console.error(event.error);
+            wordCorrection.innerHTML = "<span style='color:var(--danger); font-size:16px;'>Không nhận diện được âm thanh. Hãy thử lại gần mic hơn hoặc kiểm tra quyền truy cập micro!</span>";
+            resetButtonState();
+        };
+    }
+
+    function resetButtonState() {
+        btnAction.innerText = "🎙️ Bấm để nói";
+        btnAction.classList.remove('recording');
+        btnAction.disabled = false;
+        btnAction.blur();
+    }
+
+
+    // THUẬT TOÁN ĐỐI CHIẾU SỬA LỖI VÀ CHẤM ĐIỂM CHI TIẾT TỪNG TỪ
+    function processChinesePronunciation(target, spoken) {
+        // Hàm xóa dấu câu tiếng Trung/Anh để tối ưu việc đối chiếu ký tự gốc
+        const cleanChinese = (str) => str.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?，。！？、；：“”\s]/g, "");
+        
+        const cleanTarget = cleanChinese(target);
+        const cleanSpoken = cleanChinese(spoken);
+
+        const targetChars = Array.from(cleanTarget);
+        const spokenChars = Array.from(cleanSpoken);
+
+        let correctCount = 0;
+        let htmlCorrection = "";
+
+        // Chạy vòng lặp đối chiếu từng chữ Hán một
+        targetChars.forEach(char => {
+            const matchIndex = spokenChars.indexOf(char);
+            const py = pinyin(char, { toneType: 'symbol' }); // Tự động lấy Pinyin của chữ đó
+
+            if (matchIndex !== -1) {
+                // Nếu tìm thấy chữ này trong đoạn người dùng nói -> Đọc Đúng (Hiện Màu Xanh)
+                htmlCorrection += `<div class="char-block correct">
+                                    <span class="pinyin-display">${py}</span>
+                                    ${char}
+                                   </div>`;
+                correctCount++;
+                spokenChars.splice(matchIndex, 1); // Xóa ký tự đã khớp để tránh trùng lặp cho chữ phía sau
+            } else {
+                // Không tìm thấy -> Đọc Sai hoặc đọc Thiếu (Hiện Màu Đỏ gạch ngang)
+                htmlCorrection += `<div class="char-block incorrect">
+                                    <span class="pinyin-display">${py}</span>
+                                    ${char}
+                                   </div>`;
+            }
+        });
+
+        // Tính toán số phần trăm điểm dựa trên tổng số chữ đúng
+        const score = Math.round((correctCount / targetChars.length) * 100);
+
+        // Hiển thị điểm số kèm màu sắc trực quan
+        finalScore.innerText = `${score}%`;
+        if (score >= 85) finalScore.style.color = 'var(--success)';
+        else if (score >= 60) finalScore.style.color = 'var(--warning)';
+        else finalScore.style.color = 'var(--danger)';
+
+        wordCorrection.innerHTML = htmlCorrection;
+
+        // Tạo văn bản nhận xét tự động
+        generateChineseFeedback(score, targetChars.length - correctCount);
+    }
+
+    // Hàm tạo nhận xét dựa trên khung điểm đạt được
+    function generateChineseFeedback(score, errorCount) {
+        let comment = "";
+        if (score === 100) {
+            comment = "太棒 liao (Tuyệt vời)! Bạn phát âm chuẩn xác hoàn hảo 100%. Thanh điệu và âm tiết trùng khớp hoàn toàn với người bản xứ.";
+        } else if (score >= 80) {
+            comment = `很好 (Rất tốt)! Bạn phát âm đúng hầu hết các từ, chỉ phát âm sai hoặc thiếu khoảng ${errorCount} chữ Hán. Hãy nhìn các chữ gạch đỏ để sửa lại nhé.`;
+        } else if (score >= 50) {
+            comment = `还可以 (Tạm được). Bạn phát âm sai hoặc thiếu mất ${errorCount} chữ. Tiếng Trung cực kỳ quan trọng 4 thanh điệu. Lời khuyên: Bạn nên đọc chậm lại, chú ý cao độ của thanh 1 (thanh ngang) và bật hơi rõ ràng hơn ở các phụ âm đầu khó như q, ch, p, t.`;
+        } else {
+            comment = "加油 (Cố lên)! Bộ nhận diện không nghe rõ hoặc bạn phát âm lệch khá nhiều. Hãy xem lại kỹ phần Pinyin của các từ bị gạch đỏ và luyện tập mở rõ khẩu hình miệng khi phát âm nhé.";
+        }
+        aiFeedback.innerText = comment;
+    }
+</script>
+
+</body>
+</html>
